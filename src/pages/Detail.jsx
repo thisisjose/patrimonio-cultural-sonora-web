@@ -1737,6 +1737,134 @@ const downloadPatrimonioPDF = async (
     //   currentY += 10;
     // }
 
+    // ===== CITACIÓN =====
+    const autoresParaCitacion = parseAutores(item.autores);
+    const requiereRevisionAutores = autoresParaCitacion.some(
+      (autor) => typeof autor === "string",
+    );
+    const autoresAPA = formatAutoresAPA(
+      autoresParaCitacion.filter((autor) => typeof autor !== "string"),
+    );
+    const fechaConsulta = new Intl.DateTimeFormat("es-MX", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    }).format(new Date());
+    const citationUrl =
+      municipioNombre && municipioNombre !== "Municipio"
+        ? `${window.location.origin}${buildCanonicalPatrimonioPath(
+            item,
+            municipioNombre,
+          )}`
+        : null;
+
+    ensurePageSpace(14);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.setTextColor(0, 0, 0);
+    doc.text("Citación", margin, currentY);
+    currentY += 7;
+
+    const renderCitationParagraph = (text) => {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(10);
+      doc.setTextColor(0, 0, 0);
+      const lines = doc.splitTextToSize(text, pageWidth - margin * 2);
+      lines.forEach((line) => {
+        ensurePageSpace(6);
+        doc.text(line, margin, currentY);
+        currentY += 5;
+      });
+    };
+
+    if (requiereRevisionAutores) {
+      renderCitationParagraph(
+        "La autoría requiere revisión manual: este patrimonio contiene colaboradores registrados en el formato anterior, sin nombre(s) y apellido(s) separados. No se generó una referencia APA para evitar inferir apellidos o iniciales.",
+      );
+    } else if (!citationUrl) {
+      renderCitationParagraph(
+        "No se pudo generar la cita porque falta información para construir la URL pública canónica de este patrimonio.",
+      );
+    } else {
+      const citationSegments = [
+        ...(autoresAPA
+          ? [{ text: `${autoresAPA} (s. f.). ` }]
+          : []),
+        { text: item.nombre, italic: true },
+        {
+          text: autoresAPA
+            ? `. Patrimonio Sonorense. Recuperado el ${fechaConsulta}, de `
+            : `. (s. f.). Patrimonio Sonorense. Recuperado el ${fechaConsulta}, de `,
+        },
+        { text: citationUrl, link: true },
+      ];
+      const citationLines = [{ parts: [], width: 0 }];
+      let pendingSpace = false;
+      const citationWidth = pageWidth - margin * 2;
+      const startCitationLine = () =>
+        citationLines.push({ parts: [], width: 0 });
+
+      citationSegments.forEach((segment) => {
+        const fontStyle = segment.italic ? "italic" : "normal";
+        doc.setFont("helvetica", fontStyle);
+        doc.setFontSize(10);
+        const tokens = segment.text.match(/\s+|\S+/g) || [];
+
+        tokens.forEach((token) => {
+          if (/^\s+$/.test(token)) {
+            pendingSpace = true;
+            return;
+          }
+
+          const tokenLines = doc.splitTextToSize(token, citationWidth);
+          tokenLines.forEach((tokenLine, index) => {
+            if (index > 0) startCitationLine();
+            let line = citationLines[citationLines.length - 1];
+            const space = pendingSpace && line.parts.length > 0 ? " " : "";
+            const spaceWidth = space ? doc.getTextWidth(space) : 0;
+            const tokenWidth = doc.getTextWidth(tokenLine);
+
+            if (
+              line.parts.length > 0 &&
+              line.width + spaceWidth + tokenWidth > citationWidth
+            ) {
+              startCitationLine();
+              line = citationLines[citationLines.length - 1];
+            } else if (space) {
+              line.parts.push({ text: space, italic: segment.italic });
+              line.width += spaceWidth;
+            }
+
+            pendingSpace = false;
+            line.parts.push({
+              text: tokenLine,
+              italic: segment.italic,
+              link: segment.link,
+            });
+            line.width += tokenWidth;
+          });
+        });
+      });
+
+      citationLines.forEach((line) => {
+        ensurePageSpace(6);
+        let x = margin;
+        line.parts.forEach((part) => {
+          doc.setFont("helvetica", part.italic ? "italic" : "normal");
+          doc.setFontSize(10);
+          if (part.link) {
+            doc.setTextColor(36, 93, 145);
+            doc.textWithLink(part.text, x, currentY, { url: citationUrl });
+          } else {
+            doc.setTextColor(0, 0, 0);
+            doc.text(part.text, x, currentY);
+          }
+          x += doc.getTextWidth(part.text);
+        });
+        currentY += 5;
+      });
+    }
+
     // ===== AGREGAR PIE DE PÁGINA EN TODAS LAS PÁGINAS =====
     const generatedAt = new Date();
     const formattedDate = generatedAt.toLocaleString("es-ES", {
