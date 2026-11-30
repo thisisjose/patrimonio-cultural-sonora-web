@@ -40,6 +40,51 @@ const ETIQUETAS_IDIOMAS_INDIGENAS = {
   "Kikapú": "Kikapú",
 };
 
+const normalizeAutores = (value) => {
+  let autores = value;
+  if (typeof autores === "string") {
+    const storedValue = autores;
+    try {
+      autores = JSON.parse(autores);
+    } catch {
+      return storedValue.trim() ? [storedValue] : [];
+    }
+    if (!Array.isArray(autores)) {
+      return storedValue.trim() ? [storedValue] : [];
+    }
+  }
+
+  if (autores == null) return [];
+  if (!Array.isArray(autores)) {
+    throw new Error("La lista de colaboradores tiene un formato no válido.");
+  }
+
+  return autores
+    .map((autor) => {
+      if (typeof autor === "string") return autor;
+      if (
+        !autor ||
+        typeof autor !== "object" ||
+        Array.isArray(autor) ||
+        typeof autor.nombre !== "string" ||
+        typeof autor.apellido !== "string" ||
+        Object.keys(autor).some(
+          (key) => key !== "nombre" && key !== "apellido",
+        )
+      ) {
+        throw new Error("Un colaborador tiene un formato no válido.");
+      }
+
+      const nombre = autor.nombre.replace(/\s+/g, " ").trim();
+      const apellido = autor.apellido.replace(/\s+/g, " ").trim();
+      if (!nombre || !apellido) {
+        throw new Error("Un colaborador requiere nombre(s) y apellido(s).");
+      }
+      return `${nombre} ${apellido}`;
+    })
+    .filter((autor) => autor.trim());
+};
+
 const buildImageUrl = (value) => {
   if (!value) return null;
   if (typeof value !== "string") return null;
@@ -1448,20 +1493,7 @@ const downloadPatrimonioPDF = async (
     currentY += 8;
 
     // ===== AUTORES =====
-    let autores = item.autores;
-    if (typeof autores === "string") {
-      try {
-        autores = JSON.parse(autores);
-      } catch {
-        autores = [];
-      }
-    }
-    autores = Array.isArray(autores)
-      ? autores
-          .filter((autor) => typeof autor === "string")
-          .map((autor) => autor.trim())
-          .filter(Boolean)
-      : [];
+    const autores = normalizeAutores(item.autores);
 
     if (autores.length > 0) {
       ensurePageSpace(18);
@@ -1796,12 +1828,7 @@ function PatrimonioDetailEntry({ item, municipioNombre, detailPath, onOpenDetail
   const tags = Array.isArray(item.tags) ? item.tags : [];
   const ubicaciones = Array.isArray(item.ubicaciones) ? item.ubicaciones : [];
   const localidadNombre = getLocalidadName(item.localidad);
-  const autores = Array.isArray(item.autores)
-    ? item.autores
-        .filter((autor) => typeof autor === "string")
-        .map((autor) => autor.trim())
-        .filter(Boolean)
-    : [];
+  const autores = normalizeAutores(item.autores);
   const referencias = normalizeReferencias(item.referencias).filter(
     (reference) => isAllowedReferenceUrl(reference.url),
   );

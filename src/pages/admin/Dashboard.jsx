@@ -60,19 +60,44 @@ const IDIOMAS_INDIGENAS = [
 const normalizeAutores = (value) => {
   let autores = value;
   if (typeof autores === "string") {
+    const storedValue = autores;
     try {
       autores = JSON.parse(autores);
     } catch {
-      return [];
+      return storedValue.trim() ? [storedValue] : [];
+    }
+    if (!Array.isArray(autores)) {
+      return storedValue.trim() ? [storedValue] : [];
     }
   }
 
-  return Array.isArray(autores)
-    ? autores
-        .filter((autor) => typeof autor === "string")
-        .map((autor) => autor.trim())
-        .filter(Boolean)
-    : [];
+  if (autores == null) return [];
+  if (!Array.isArray(autores)) {
+    throw new Error("La lista de colaboradores tiene un formato no válido.");
+  }
+
+  return autores
+    .map((autor) => {
+      if (typeof autor === "string") return autor.trim() ? autor : null;
+      if (
+        !autor ||
+        typeof autor !== "object" ||
+        Array.isArray(autor) ||
+        typeof autor.nombre !== "string" ||
+        typeof autor.apellido !== "string" ||
+        Object.keys(autor).some(
+          (key) => key !== "nombre" && key !== "apellido",
+        )
+      ) {
+        throw new Error("Un colaborador tiene un formato no válido.");
+      }
+
+      const nombre = autor.nombre.replace(/\s+/g, " ").trim();
+      const apellido = autor.apellido.replace(/\s+/g, " ").trim();
+      if (!nombre && !apellido) return null;
+      return { nombre, apellido };
+    })
+    .filter(Boolean);
 };
 
 const ImageFormat = Quill.import("formats/image");
@@ -1091,14 +1116,19 @@ export default function AdminDashboard() {
   };
 
   const addAutorToForm = (setForm) => {
-    setForm((prev) => ({ ...prev, autores: [...prev.autores, ""] }));
+    setForm((prev) => ({
+      ...prev,
+      autores: [...prev.autores, { nombre: "", apellido: "" }],
+    }));
   };
 
-  const updateAutorInForm = (setForm, index, value) => {
+  const updateAutorInForm = (setForm, index, field, value) => {
     setForm((prev) => ({
       ...prev,
       autores: prev.autores.map((autor, autorIndex) =>
-        autorIndex === index ? value : autor,
+        autorIndex === index && typeof autor !== "string"
+          ? { ...autor, [field]: value }
+          : autor,
       ),
     }));
   };
@@ -2080,13 +2110,29 @@ export default function AdminDashboard() {
                             <input
                               className="form-input"
                               type="text"
-                              aria-label={`Nombre del autor ${index + 1}`}
-                              placeholder="Nombre del autor"
-                              value={autor}
+                              aria-label={`Nombre(s) del colaborador ${index + 1}`}
+                              placeholder="Nombre(s)"
+                              value={autor.nombre}
                               onChange={(e) =>
                                 updateAutorInForm(
                                   setFormNuevo,
                                   index,
+                                  "nombre",
+                                  e.target.value,
+                                )
+                              }
+                            />
+                            <input
+                              className="form-input"
+                              type="text"
+                              aria-label={`Apellido(s) del colaborador ${index + 1}`}
+                              placeholder="Apellido(s)"
+                              value={autor.apellido}
+                              onChange={(e) =>
+                                updateAutorInForm(
+                                  setFormNuevo,
+                                  index,
+                                  "apellido",
                                   e.target.value,
                                 )
                               }
@@ -3193,20 +3239,52 @@ export default function AdminDashboard() {
                       <div className="authors-editor-list">
                         {formEditar.autores.map((autor, index) => (
                           <div className="author-editor-item" key={index}>
-                            <input
-                              className="form-input"
-                              type="text"
-                              aria-label={`Nombre del autor ${index + 1}`}
-                              placeholder="Nombre del autor"
-                              value={autor}
-                              onChange={(e) =>
-                                updateAutorInForm(
-                                  setFormEditar,
-                                  index,
-                                  e.target.value,
-                                )
-                              }
-                            />
+                            {typeof autor === "string" ? (
+                              <>
+                                <span>Anterior (sin separar):</span>
+                                <input
+                                  className="form-input"
+                                  type="text"
+                                  aria-label={`Colaborador anterior ${index + 1}, sin separar`}
+                                  title={autor}
+                                  value={autor}
+                                  readOnly
+                                />
+                              </>
+                            ) : (
+                              <>
+                                <input
+                                  className="form-input"
+                                  type="text"
+                                  aria-label={`Nombre(s) del colaborador ${index + 1}`}
+                                  placeholder="Nombre(s)"
+                                  value={autor.nombre}
+                                  onChange={(e) =>
+                                    updateAutorInForm(
+                                      setFormEditar,
+                                      index,
+                                      "nombre",
+                                      e.target.value,
+                                    )
+                                  }
+                                />
+                                <input
+                                  className="form-input"
+                                  type="text"
+                                  aria-label={`Apellido(s) del colaborador ${index + 1}`}
+                                  placeholder="Apellido(s)"
+                                  value={autor.apellido}
+                                  onChange={(e) =>
+                                    updateAutorInForm(
+                                      setFormEditar,
+                                      index,
+                                      "apellido",
+                                      e.target.value,
+                                    )
+                                  }
+                                />
+                              </>
+                            )}
                             <button
                               type="button"
                               className="btn-secondary small"
