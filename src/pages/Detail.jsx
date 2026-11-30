@@ -1474,13 +1474,12 @@ const downloadPatrimonioPDF = async (
       doc.setFont("helvetica", "normal");
       doc.setFontSize(10);
       doc.setTextColor(0, 0, 0);
-      autores.forEach((autor) => {
-        const autorLines = doc.splitTextToSize(autor, pageWidth - margin * 2);
-        autorLines.forEach((line) => {
-          ensurePageSpace(6);
-          doc.text(line, margin, currentY);
-          currentY += 5;
-        });
+      const autoresText = autores.join(", ");
+      const autorLines = doc.splitTextToSize(autoresText, pageWidth - margin * 2);
+      autorLines.forEach((line) => {
+        ensurePageSpace(6);
+        doc.text(line, margin, currentY);
+        currentY += 5;
       });
       currentY += 5;
     }
@@ -2062,13 +2061,7 @@ function PatrimonioDetailEntry({ item, municipioNombre, detailPath, onOpenDetail
                   id={`detail-authors-content-${item.id}`}
                   hidden={!areAuthorsExpanded}
                 >
-                  <ul className="detail-references-list">
-                    {autores.map((autor, index) => (
-                      <li className="detail-reference-item" key={`${autor}-${index}`}>
-                        {autor}
-                      </li>
-                    ))}
-                  </ul>
+                  <div>{autores.join(", ")}</div>
                 </div>
               </section>
             )}
