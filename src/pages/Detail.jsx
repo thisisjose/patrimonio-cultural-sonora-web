@@ -40,7 +40,7 @@ const ETIQUETAS_IDIOMAS_INDIGENAS = {
   "Kikapú": "Kikapú",
 };
 
-const normalizeAutores = (value) => {
+const parseAutores = (value) => {
   let autores = value;
   if (typeof autores === "string") {
     const storedValue = autores;
@@ -61,7 +61,7 @@ const normalizeAutores = (value) => {
 
   return autores
     .map((autor) => {
-      if (typeof autor === "string") return autor;
+      if (typeof autor === "string") return autor.trim() ? autor : null;
       if (
         !autor ||
         typeof autor !== "object" ||
@@ -80,9 +80,50 @@ const normalizeAutores = (value) => {
       if (!nombre || !apellido) {
         throw new Error("Un colaborador requiere nombre(s) y apellido(s).");
       }
-      return `${nombre} ${apellido}`;
+      return { nombre, apellido };
     })
-    .filter((autor) => autor.trim());
+    .filter(Boolean);
+};
+
+const normalizeAutores = (value) =>
+  parseAutores(value).map((autor) =>
+    typeof autor === "string"
+      ? autor
+      : `${autor.nombre} ${autor.apellido}`,
+  );
+
+const formatNombreIniciales = (nombre) =>
+  nombre
+    .trim()
+    .split(/\s+/)
+    .map((parte) =>
+      parte
+        .split("-")
+        .filter(Boolean)
+        .map((nombreParte) => {
+          const nombreSinPuntos = nombreParte.replace(/\.+$/g, "");
+          return nombreSinPuntos
+            ? `${Array.from(nombreSinPuntos)[0].toLocaleUpperCase("es")}.`
+            : "";
+        })
+        .filter(Boolean)
+        .join("-"),
+    )
+    .join(" ");
+
+const formatAutoresAPA = (autores) => {
+  const formateados = autores.map(
+    ({ apellido, nombre }) =>
+      `${apellido}, ${formatNombreIniciales(nombre)}`,
+  );
+
+  if (formateados.length === 0) return "";
+  if (formateados.length <= 20) {
+    if (formateados.length === 1) return formateados[0];
+    return `${formateados.slice(0, -1).join(", ")}, & ${formateados.at(-1)}`;
+  }
+
+  return `${formateados.slice(0, 19).join(", ")}, …, ${formateados.at(-1)}`;
 };
 
 const buildImageUrl = (value) => {
@@ -1773,6 +1814,7 @@ function PatrimonioDetailEntry({ item, municipioNombre, detailPath, onOpenDetail
   const [areReferencesExpanded, setAreReferencesExpanded] = useState(false);
   const [areRelatedResourcesExpanded, setAreRelatedResourcesExpanded] =
     useState(false);
+  const [isCitationExpanded, setIsCitationExpanded] = useState(false);
   const isDescriptionExpanded =
     descriptionDisclosure.item === item && descriptionDisclosure.expanded;
   const images = useMemo(() => buildImageList(item), [item]);
@@ -1828,7 +1870,32 @@ function PatrimonioDetailEntry({ item, municipioNombre, detailPath, onOpenDetail
   const tags = Array.isArray(item.tags) ? item.tags : [];
   const ubicaciones = Array.isArray(item.ubicaciones) ? item.ubicaciones : [];
   const localidadNombre = getLocalidadName(item.localidad);
-  const autores = normalizeAutores(item.autores);
+  const autoresParaCitacion = parseAutores(item.autores);
+  const autores = autoresParaCitacion.map((autor) =>
+    typeof autor === "string"
+      ? autor
+      : `${autor.nombre} ${autor.apellido}`,
+  );
+  const requiereRevisionAutores = autoresParaCitacion.some(
+    (autor) => typeof autor === "string",
+  );
+  const citaAutores = formatAutoresAPA(
+    autoresParaCitacion.filter((autor) => typeof autor !== "string"),
+  );
+  const fechaConsulta = new Intl.DateTimeFormat("es-MX", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date());
+  const citationUrl =
+    typeof window !== "undefined" &&
+    municipioNombre &&
+    municipioNombre !== "Municipio"
+      ? `${window.location.origin}${buildCanonicalPatrimonioPath(
+          item,
+          municipioNombre,
+        )}`
+      : null;
   const referencias = normalizeReferencias(item.referencias).filter(
     (reference) => isAllowedReferenceUrl(reference.url),
   );
@@ -2177,6 +2244,65 @@ function PatrimonioDetailEntry({ item, municipioNombre, detailPath, onOpenDetail
                 </div>
               </section>
             )}
+
+            <section className="detail-references">
+              <button
+                className="detail-references-toggle"
+                type="button"
+                aria-expanded={isCitationExpanded}
+                aria-controls={`detail-citation-content-${item.id}`}
+                onClick={() =>
+                  setIsCitationExpanded((expanded) => !expanded)
+                }
+              >
+                <span
+                  className="detail-references-toggle-icon"
+                  aria-hidden="true"
+                >
+                  ▶
+                </span>
+                <span>Citación</span>
+              </button>
+              <div
+                className="detail-references-content"
+                id={`detail-citation-content-${item.id}`}
+                hidden={!isCitationExpanded}
+              >
+                {requiereRevisionAutores ? (
+                  <p role="status">
+                    La autoría requiere revisión manual: este patrimonio
+                    contiene colaboradores registrados en el formato anterior,
+                    sin nombre(s) y apellido(s) separados. No se generó una
+                    referencia APA para evitar inferir apellidos o iniciales.
+                  </p>
+                ) : !citationUrl ? (
+                  <p role="status">
+                    No se pudo generar la cita porque falta información para
+                    construir la URL pública canónica de este patrimonio.
+                  </p>
+                ) : (
+                  <p>
+                    {citaAutores ? (
+                      <>
+                        {citaAutores} (s. f.). <em>{item.nombre}</em>.
+                      </>
+                    ) : (
+                      <>
+                        <em>{item.nombre}</em>. (s. f.).
+                      </>
+                    )}{" "}
+                    Patrimonio Sonorense. Recuperado el {fechaConsulta}, de{" "}
+                    <a
+                      href={citationUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {citationUrl}
+                    </a>
+                  </p>
+                )}
+              </div>
+            </section>
 
             <section className="detail-license">
               <button
