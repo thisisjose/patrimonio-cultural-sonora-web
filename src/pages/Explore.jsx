@@ -273,8 +273,7 @@ function Explore() {
     mode === "categoria" ||
     mode === "tag" ||
     (mode === "subcategoria" &&
-      Object.prototype.hasOwnProperty.call(
-        SUBCATEGORY_LABELS,
+      ["bienes-muebles", "bienes-inmuebles"].includes(
         normalizedSubcategoryValue,
       ));
 
