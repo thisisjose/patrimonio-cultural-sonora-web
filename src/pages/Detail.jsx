@@ -635,7 +635,8 @@ const downloadPatrimonioPDF = async (
     );
     const sourceStartY =
       footerY - 4 - (sourceURLLines.length - 1) * sourceLineHeight;
-    const footerDividerY = sourceStartY - 4;
+    const licenseBandHeight = 10;
+    const footerDividerY = sourceStartY - 4 - licenseBandHeight;
     const contentBottom = footerDividerY - 2;
     let currentY = 20;
 
@@ -1877,6 +1878,39 @@ const downloadPatrimonioPDF = async (
     });
 
     const footerLabel = "Última consulta:";
+    const licenseText =
+      "Esta obra está bajo una licencia de Creative Commons Reconocimiento-NoComercial-CompartirIgual 4.0 Internacional.";
+    const licenseURL = "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es";
+    const licenseResponse = await fetch(licenseLogo);
+    if (!licenseResponse.ok) {
+      throw new Error("No se pudo cargar la imagen de licencia Creative Commons.");
+    }
+    const licenseBlob = await licenseResponse.blob();
+    const licenseImageData = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () =>
+        reject(reader.error || new Error("No se pudo leer la imagen de licencia."));
+      reader.readAsDataURL(licenseBlob);
+    });
+    const licenseImageWidth = 18;
+    const licenseImageHeight = (licenseImageWidth * 31) / 88;
+    const licenseTextWidth =
+      pageWidth - margin * 2 - licenseImageWidth - 3;
+    const licenseTextLineHeight = 3;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(6);
+    const licenseTextLines = doc.splitTextToSize(
+      licenseText,
+      licenseTextWidth,
+    );
+    const licenseTextBlockWidth = Math.max(
+      ...licenseTextLines.map((line) => doc.getTextWidth(line)),
+    );
+    const licenseBlockWidth =
+      licenseImageWidth + 3 + licenseTextBlockWidth;
+    const licenseBlockX = (pageWidth - licenseBlockWidth) / 2;
+    const licenseTextX = licenseBlockX + licenseImageWidth + 3;
     const totalPages = doc.internal.pages.length - 1; // Restar 1 porque la primera entrada es undefined
 
     // Iterar sobre todas las páginas para agregar el pie de página
@@ -1886,6 +1920,39 @@ const downloadPatrimonioPDF = async (
       // Dibujar línea separadora discreta
       doc.setDrawColor(200, 200, 200);
       doc.line(margin, footerDividerY, pageWidth - margin, footerDividerY);
+
+      const licenseCenterY = (footerDividerY + sourceStartY) / 2;
+      const licenseImageY = licenseCenterY - licenseImageHeight / 2;
+      doc.addImage(
+        licenseImageData,
+        "PNG",
+        licenseBlockX,
+        licenseImageY,
+        licenseImageWidth,
+        licenseImageHeight,
+      );
+      doc.link(
+        licenseBlockX,
+        licenseImageY,
+        licenseImageWidth,
+        licenseImageHeight,
+        { url: licenseURL },
+      );
+
+      const licenseTextStartY =
+        licenseCenterY -
+        ((licenseTextLines.length - 1) * licenseTextLineHeight) / 2;
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(6);
+      doc.setTextColor(36, 93, 145);
+      licenseTextLines.forEach((line, index) => {
+        doc.textWithLink(
+          line,
+          licenseTextX,
+          licenseTextStartY + index * licenseTextLineHeight,
+          { url: licenseURL },
+        );
+      });
 
       doc.setFont("helvetica", "normal");
       doc.setFontSize(7);
