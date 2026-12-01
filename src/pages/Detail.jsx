@@ -1648,58 +1648,6 @@ const downloadPatrimonioPDF = async (
       currentY += 10;
     }
 
-    // ===== GALERÍA =====
-    if (images && images.length > 0) {
-      ensurePageSpace(24);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(12);
-      doc.setTextColor(0, 0, 0);
-      doc.text("Galería", margin, currentY);
-      currentY += 8;
-
-      const imagesPerRow = 3;
-      const gap = 3;
-      const availableWidth = pageWidth - margin * 2 - gap * (imagesPerRow - 1);
-      const imageWidth = availableWidth / imagesPerRow;
-      const imageHeight = imageWidth * 0.75;
-      const imagesToShow = Math.min(images.length, 6);
-
-      let rowY = currentY;
-
-      for (let i = 0; i < imagesToShow; i++) {
-        try {
-          const base64Image = await urlToBase64(images[i]);
-          if (base64Image) {
-            const colIndex = i % imagesPerRow;
-
-            if (colIndex === 0 && i > 0) {
-              rowY += imageHeight + gap;
-            }
-
-            if (
-              rowY + imageHeight >
-              contentBottom
-            ) {
-              doc.addPage();
-              rowY = margin;
-            }
-
-            doc.addImage(
-              base64Image,
-              "JPEG",
-              margin + colIndex * (imageWidth + gap),
-              rowY,
-              imageWidth,
-              imageHeight,
-            );
-          }
-        } catch (error) {
-          console.error(`Error procesando imagen ${i}:`, error);
-        }
-      }
-      currentY = rowY + imageHeight + gap + 15;
-    }
-
     // ===== FUENTES DE CONSULTA =====
     // if (item.links && item.links.length > 0) {
     //   ensurePageSpace(24);
@@ -1862,6 +1810,59 @@ const downloadPatrimonioPDF = async (
         });
         currentY += 5;
       });
+    }
+
+    // ===== GALERÍA =====
+    if (images && images.length > 0) {
+      currentY += 4;
+      ensurePageSpace(24);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(12);
+      doc.setTextColor(0, 0, 0);
+      doc.text("Galería", margin, currentY);
+      currentY += 8;
+
+      const imagesPerRow = 3;
+      const gap = 3;
+      const availableWidth = pageWidth - margin * 2 - gap * (imagesPerRow - 1);
+      const imageWidth = availableWidth / imagesPerRow;
+      const imageHeight = imageWidth * 0.75;
+      const imagesToShow = Math.min(images.length, 6);
+
+      let rowY = currentY;
+
+      for (let i = 0; i < imagesToShow; i++) {
+        try {
+          const base64Image = await urlToBase64(images[i]);
+          if (base64Image) {
+            const colIndex = i % imagesPerRow;
+
+            if (colIndex === 0 && i > 0) {
+              rowY += imageHeight + gap;
+            }
+
+            if (
+              rowY + imageHeight >
+              contentBottom
+            ) {
+              doc.addPage();
+              rowY = margin;
+            }
+
+            doc.addImage(
+              base64Image,
+              "JPEG",
+              margin + colIndex * (imageWidth + gap),
+              rowY,
+              imageWidth,
+              imageHeight,
+            );
+          }
+        } catch (error) {
+          console.error(`Error procesando imagen ${i}:`, error);
+        }
+      }
+      currentY = rowY + imageHeight + gap + 15;
     }
 
     // ===== AGREGAR PIE DE PÁGINA EN TODAS LAS PÁGINAS =====
