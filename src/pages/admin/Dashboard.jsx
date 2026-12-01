@@ -1033,7 +1033,7 @@ export default function AdminDashboard() {
 
   // ---------- FUNCIONES DE MANIPULACIÓN DE FORMULARIOS ----------
   const addTagToForm = (form, setForm, tagNombre) => {
-    const nuevo = tagNombre.trim().toLowerCase();
+    const nuevo = tagNombre.trim();
     if (nuevo && !form.tags.includes(nuevo)) {
       setForm((prev) => ({
         ...prev,
@@ -2037,8 +2037,8 @@ export default function AdminDashboard() {
                           }
                         >
                           <option value="">Selecciona una subcategoría</option>
-                          <option>Bienes muebles</option>
-                          <option>Bienes inmuebles</option>
+                          <option value="Bienes muebles">Bien mueble</option>
+                          <option value="Bienes inmuebles">Bien inmueble</option>
                           <option>Ninguna</option>
                         </select>
                       </div>
@@ -3146,8 +3146,8 @@ export default function AdminDashboard() {
                           }
                         >
                           <option value="">Selecciona una subcategoría</option>
-                          <option>Bienes muebles</option>
-                          <option>Bienes inmuebles</option>
+                          <option value="Bienes muebles">Bien mueble</option>
+                          <option value="Bienes inmuebles">Bien inmueble</option>
                           <option>Ninguna</option>
                         </select>
                       </div>

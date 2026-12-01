@@ -8,6 +8,7 @@ import "../styles/pages/Home.css";
 import "../styles/pages/Explore.css";
 import "../styles/pages/Catalogo.css";
 import { getCategoryClass, getCategoryLabel, normalizeCategoryKey } from "../utils/categoryUtils";
+import { getSubcategoryLabel } from "../utils/subcategoryUtils";
 
 const buildImageUrl = (value) => {
   if (!value) return null;
@@ -55,11 +56,6 @@ const displayCategoryLabel = (categoria) => {
 
 const normalizeSubcategoryKey = (subcategoria) =>
   String(subcategoria || "").trim().toLowerCase().replace(/\s+/g, "-");
-
-const SUBCATEGORY_LABELS = {
-  "bienes-muebles": "Bienes muebles",
-  "bienes-inmuebles": "Bienes inmuebles",
-};
 
 const getMunicipioName = (item, municipios) => {
   if (!item) return null;
@@ -134,7 +130,7 @@ function Explore() {
   const titleValue = mode === "categoria"
     ? displayCategoryLabel(normalizedValue)
     : mode === "subcategoria"
-      ? SUBCATEGORY_LABELS[normalizeSubcategoryKey(normalizedValue)] || normalizedValue
+      ? getSubcategoryLabel(normalizedValue)
       : normalizedValue;
 
   useEffect(() => {

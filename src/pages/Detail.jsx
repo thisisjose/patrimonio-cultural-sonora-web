@@ -18,6 +18,7 @@ import {
   getCategoryLabel,
   normalizeCategoryKey,
 } from "../utils/categoryUtils";
+import { getSubcategoryLabel } from "../utils/subcategoryUtils";
 import DOMPurify from "dompurify";
 import androidLogo from "../Icons/logotipo-de-android.png";
 import appleLogo from "../Icons/logotipo-de-apple.png";
@@ -1477,40 +1478,38 @@ const downloadPatrimonioPDF = async (
     doc.setFontSize(10);
     doc.setTextColor(0, 0, 0);
     const localidadNombre = getLocalidadName(item.localidad);
+    const tagValues = Array.isArray(item.tags)
+      ? item.tags
+      : item.tags
+        ? [item.tags]
+        : [];
+    const tagText = tagValues
+      .map((tag) => (typeof tag === "string" ? tag : tag?.nombre))
+      .filter((tag) => typeof tag === "string")
+      .map((tag) => {
+        const trimmedTag = tag.trim();
+        if (!trimmedTag) return "";
+        const [firstCharacter, ...remainingCharacters] = trimmedTag;
+        return `${firstCharacter.toUpperCase()}${remainingCharacters.join("")}`;
+      })
+      .filter(Boolean)
+      .join(", ");
     const infoText = [
       `Municipio: ${municipioNombre}`,
       localidadNombre && `Localidad: ${localidadNombre}`,
       `Categoría: ${item.categoria || "No especificada"}`,
-      ["Bienes muebles", "Bienes inmuebles"].includes(item.subcategoria) && item.subcategoria,
+      ["Bienes muebles", "Bienes inmuebles"].includes(item.subcategoria) &&
+        getSubcategoryLabel(item.subcategoria),
+      tagText && `Etiqueta(s): ${tagText}`,
     ]
       .filter(Boolean)
       .join(" | ");
     const infoLines = doc.splitTextToSize(infoText, pageWidth - margin * 2);
+    ensurePageSpace(infoLines.length * 5 + 5);
     doc.text(infoLines, margin, currentY);
     currentY += infoLines.length * 5 + 5;
 
     drawLine(currentY - 5);
-
-    // ===== ETIQUETAS =====
-    if (item.tags && item.tags.length > 0) {
-      ensurePageSpace(18);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(10);
-      doc.setTextColor(0, 0, 0);
-      doc.text("Etiquetas:", margin, currentY);
-
-      doc.setFont("helvetica", "normal");
-      doc.setTextColor(0, 0, 0);
-      const tagText = item.tags
-        .map((t) => (typeof t === "string" ? t : t.nombre))
-        .join(", ");
-      const tagLines = doc.splitTextToSize(
-        tagText,
-        pageWidth - margin * 2 - 20,
-      );
-      doc.text(tagLines, margin + 20, currentY);
-      currentY += tagLines.length * 5 + 5;
-    }
 
     // ===== DESCRIPCIÓN =====
     currentY += 5;
@@ -2497,7 +2496,7 @@ function PatrimonioDetailEntry({ item, municipioNombre, detailPath, onOpenDetail
                   className={`category-badge ${getCategoryClass(item.categoria)}`}
                   onClick={() => handleSubcategoryClick(item.subcategoria)}
                 >
-                  {item.subcategoria}
+                  {getSubcategoryLabel(item.subcategoria)}
                 </button>
               </div>
             )}

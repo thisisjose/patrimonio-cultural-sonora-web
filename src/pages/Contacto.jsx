@@ -230,7 +230,7 @@ return (
           <div className="contacto-card-content">
             <img src={ubicacionIcon} alt="Ubicación" />
             <h3>Ubicación</h3>
-            <p>C.d Obregón, Sonora<br />Estado de Sonora, México</p>
+            <p>Ciudad Obregón Sonora, México.</p>
           </div>
         </div>
 
