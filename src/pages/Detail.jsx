@@ -1984,7 +1984,14 @@ const downloadPatrimonioPDF = async (
       doc.text(` ${formattedDate}`, footerX + labelWidth, footerY);
     }
 
-    doc.save(`${item.nombre}.pdf`);
+    doc.save(
+      `${String(item.nombre || "")
+        .trim()
+        .replace(/[\\/:*?"<>|]/g, " ")
+        .replace(/\s+/g, " ")
+        .replace(/(?:\.pdf)+$/i, "")
+        .trim() || "Patrimonio"} - Patrimoniosonorense.mx.pdf`,
+    );
   } catch (error) {
     console.error("Error generating PDF:", error);
     alert("Error al generar el PDF.");
